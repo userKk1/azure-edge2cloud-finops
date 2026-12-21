@@ -1,0 +1,4 @@
+psycopg[binary]
+python-dotenv
+paho-mqtt
+confluent-kafka

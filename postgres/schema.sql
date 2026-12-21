@@ -21,11 +21,6 @@ CREATE TABLE IF NOT EXISTS departements (
     responsable_id TEXT REFERENCES utilisateurs(utilisateur_id)
 );
 
--- Résolution de la référence circulaire
-ALTER TABLE utilisateurs
-ADD CONSTRAINT fk_utilisateurs_departements
-FOREIGN KEY (departement_id)
-REFERENCES departements(departement_id);
 
 -- 3. Catalogue des SKUs (VMs)
 CREATE TABLE IF NOT EXISTS catalogue_sku (

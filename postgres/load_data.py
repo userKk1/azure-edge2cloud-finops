@@ -9,22 +9,25 @@ import csv
 import os
 import sys
 from pathlib import Path
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
 DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data" / "entreprise"))
 DELIMITER = os.getenv("CSV_DELIMITER", ",")
 
 # table -> fichier CSV, dans l'ordre imposé par les clés étrangères
 FICHIERS = {
+    "utilisateurs": "utilisateurs.csv",
     "departements": "departements.csv",
-    "skus": "catalogue_sku.csv",
+    "catalogue_sku": "catalogue_sku.csv",
     "paliers_disque": "paliers_disque.csv",
     "vms": "vms.csv",
     "budgets": "budgets.csv",
     "lignes_focus": "billing_focus_2026.csv",
     "tarifs_vms": "tarifs_vms.csv",
-    "tarifs_disque": "tarifs_disque.csv",
-    "utilisateurs": "utilisateurs.csv"
+    "tarifs_disque": "tarifs_disque.csv"
+
 }
 
 
