@@ -1,0 +1,66 @@
+# Tâche 2 : à combiner avec docker-compose.yml (qui n'est pas modifié)
+services:
+  kafka-init:   # crée les 3 topics puis s'arrête
+    image: apache/kafka:3.9.1
+    depends_on:
+      kafka: {condition: service_healthy}
+    environment:
+      TOPIC_METRICS: ${TOPIC_METRICS:-azure-metrics-raw}
+      TOPIC_ALERTS: ${TOPIC_ALERTS:-azure-edge-alerts}
+      TOPIC_DLQ: ${TOPIC_DLQ:-azure-edge-dlq}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        for t in "$$TOPIC_METRICS" "$$TOPIC_ALERTS" "$$TOPIC_DLQ"; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+            --topic "$$t" --partitions 3 --replication-factor 1
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --list
+
+  connect:   # Kafka Connect + Debezium
+    image: quay.io/debezium/connect:3.7.1.Final
+    ports: ["127.0.0.1:8083:8083"]
+    environment:
+      BOOTSTRAP_SERVERS: kafka:19092
+      GROUP_ID: finops-connect
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_status
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+    depends_on:
+      kafka: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8083/connectors"]
+      interval: 10s
+      retries: 30
+
+  spark:   # Structured Streaming local : Kafka -> Bronze (Delta)
+    image: apache/spark:3.5.6-python3
+    user: root
+    command:
+      - /opt/spark/bin/spark-submit
+      - --conf
+      - spark.jars.ivy=/tmp/ivy
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.6,io.delta:delta-spark_2.12:3.3.2
+      - /app/bronze_local.py
+    environment:
+      KAFKA_SERVERS: kafka:19092
+      TOPIC_METRICS: ${TOPIC_METRICS:-azure-metrics-raw}
+      TOPIC_ALERTS: ${TOPIC_ALERTS:-azure-edge-alerts}
+      TOPIC_DLQ: ${TOPIC_DLQ:-azure-edge-dlq}
+    volumes:
+      - ./spark:/app:ro
+      - lakehouse:/lakehouse
+      - ivy_cache:/tmp/ivy
+    depends_on:
+      kafka-init: {condition: service_completed_successfully}
+    restart: on-failure
+
+volumes:
+  lakehouse:
+  ivy_cache:
