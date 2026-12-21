@@ -1,0 +1,18 @@
+# Envoie la quarantaine de l'edge (dlq.jsonl) vers le topic Kafka DLQ
+services:
+  dlq-forwarder:
+    image: python:3.12-slim
+    command: sh -c 'pip install -q confluent-kafka && python -u /app/forward_dlq.py'
+    environment:
+      KAFKA_SERVERS: kafka:19092
+      TOPIC_DLQ: ${TOPIC_DLQ:-azure-edge-dlq}
+    volumes:
+      - ./dlq:/app:ro
+      - ./edge_state:/edge_state:ro
+      - dlq_position:/position
+    depends_on:
+      kafka-init: {condition: service_completed_successfully}
+    restart: on-failure
+
+volumes:
+  dlq_position:
