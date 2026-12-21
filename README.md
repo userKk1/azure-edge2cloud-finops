@@ -3,7 +3,7 @@
 ## Récupérer le projet
 
 ```powershell
-git clone 
+git clone https://github.com/userKk1/azure-edge2cloud-finops.git
 pip install -r requirements.txt
 ```
 
